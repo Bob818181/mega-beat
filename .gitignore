@@ -1,0 +1,8 @@
+# file intermedi di SGDK (out -> build)
+out
+build/*
+!build/.gitkeep
+res/*.h
+rom/*_debug.bin
+__pycache__/
+*.pyc
