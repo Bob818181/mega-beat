@@ -45,26 +45,46 @@ def main():
     check("checksum", chk == struct.unpack(">H", rom[0x18E:0x190])[0], "(%04X)" % chk)
     check("dimensione multipla di 128 KB", len(rom) % 0x20000 == 0, "(%d KB)" % (len(rom) // 1024))
 
-    # 2. Genesis Plus GX: 300 frame, tasto B premuto ai frame 200-210
+    # 2. Genesis Plus GX: partita giocata da uno script di tasti, stato letto dalla RAM in vari momenti
     prefix = os.path.join(OUT, "gpgx")
-    ram_file = os.path.join(OUT, "gpgx_ram.bin")
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "mdshot.py"), rom_path, prefix, "205,300",
-                        "--input", "200-210:B", "--ram", ram_file], capture_output=True, text=True)
+    script = ("61-120:R;121-150:L;151-180:RD;181-268:U;270-271:C;"
+              "330-331:B;338-339:B;380-381:A;400-700:R")
+    ramf = [60, 120, 150, 180, 269, 280, 320, 334, 350, 384, 700]
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "mdshot.py"), rom_path, prefix, "280,700",
+                        "--input", script, "--ram-frames", ",".join(map(str, ramf))], capture_output=True, text=True)
     check("Genesis Plus GX: esecuzione", r.returncode == 0, r.stderr.strip()[-200:])
     if r.returncode == 0:
-        syms, ram = symbols(), open(ram_file, "rb").read()
-        boot = ram_read(ram, syms["gameBootOk"], 2)
-        frames = ram_read(ram, syms["gameFrame"], 4)
-        check("Genesis Plus GX: inizializzazione completata", boot == 0xB007, "(gameBootOk=%04X)" % boot)
-        check("Genesis Plus GX: il gioco avanza ogni frame", 250 <= frames <= 300, "(gameFrame=%d dopo 300 frame)" % frames)
-        im, ncol = png_info(prefix + "_300.png")
-        check("Genesis Plus GX: immagine 320x224", im.size == (320, 224), str(im.size))
-        check("Genesis Plus GX: schermata disegnata", ncol >= 10, "(%d colori)" % ncol)
-        # input: con B premuto (frame 205) la riga TASTI deve cambiare rispetto a nessun tasto (frame 300)
-        from PIL import ImageChops
-        a = png_info(prefix + "_205.png")[0].crop((112, 128, 184, 136))
-        b = im.crop((112, 128, 184, 136))
-        check("Genesis Plus GX: lettura del joypad", ImageChops.difference(a, b).getbbox() is not None)
+        syms = symbols()
+        ram = {f: open("%s_ram_%d.bin" % (prefix, f), "rb").read() for f in ramf}
+        def rd(f, sym, off, size, signed=False):
+            v = ram_read(ram[f], syms[sym] + off, size)
+            if signed and v >= 1 << (8 * size - 1): v -= 1 << (8 * size)
+            return v
+        P = lambda f: dict(state=rd(f, "player", 1, 1), x=rd(f, "player", 4, 4, True) / 16,
+                           y=rd(f, "player", 8, 4, True) / 16, z=rd(f, "player", 12, 4, True) / 16,
+                           facing=rd(f, "player", 28, 1, True))
+        p = {f: P(f) for f in ramf}
+        boot = rd(700, "gameBootOk", 0, 2)
+        check("inizializzazione completata", boot == 0xB007, "(gameBootOk=%04X)" % boot)
+        frames = rd(700, "gameFrame", 0, 4)
+        check("il gioco avanza ogni frame", 640 <= frames <= 700, "(gameFrame=%d dopo 700)" % frames)
+        check("fermo: stato IDLE", p[60]["state"] == 0, str(p[60]))
+        dx = p[120]["x"] - p[60]["x"]
+        check("destra: cammina (stato WALK, ~1,5 px/frame)", p[120]["state"] == 1 and 80 <= dx <= 95, "(dx=%.1f)" % dx)
+        check("sinistra: si gira", p[150]["facing"] == -1 and p[150]["x"] < p[120]["x"])
+        check("diagonale giu'-destra: x e y aumentano", p[180]["x"] > p[150]["x"] and p[180]["y"] > p[150]["y"],
+              "(dx=%.1f dy=%.1f)" % (p[180]["x"] - p[150]["x"], p[180]["y"] - p[150]["y"]))
+        check("su: si ferma al limite del pavimento (y=132)", p[269]["y"] == 132, "(y=%.1f)" % p[269]["y"])
+        check("salto: in aria (stato JUMP, z>0)", p[280]["state"] == 5 and p[280]["z"] > 20, "(z=%.1f)" % p[280]["z"])
+        check("salto: atterra (z=0, IDLE)", p[320]["z"] == 0 and p[320]["state"] == 0)
+        check("pugno (B): stato PUNCH1", p[334]["state"] == 2)
+        check("combo (B,B): secondo pugno PUNCH2", p[350]["state"] == 3, "(stato=%d)" % p[350]["state"])
+        check("calcio (A): stato KICK", p[384]["state"] == 4)
+        cam = rd(700, "cameraX", 0, 2, True)
+        sx = p[700]["x"] - cam
+        check("scorrimento: la telecamera segue", cam > 200 and 100 <= sx <= 300, "(cameraX=%d, eroe a x=%d sullo schermo)" % (cam, sx))
+        im, ncol = png_info(prefix + "_700.png")
+        check("immagine 320x224 disegnata", im.size == (320, 224) and ncol >= 16, "(%d colori)" % ncol)
 
     # 3. BlastEm
     if "--no-blastem" not in sys.argv:

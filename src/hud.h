@@ -4,6 +4,6 @@
 
 #include "defs.h"
 
-void hud_drawPaletteTest(u16 row);   /* fase 2: barre di colore per verificare palette e VDP */
+/* (fase 4) barre della salute e punteggio sul piano window */
 
 #endif

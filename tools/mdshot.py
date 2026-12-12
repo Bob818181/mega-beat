@@ -22,8 +22,9 @@ AUDIOB = C.CFUNCTYPE(C.c_size_t, C.c_void_p, C.c_size_t)
 POLL = C.CFUNCTYPE(None)
 STATE = C.CFUNCTYPE(C.c_int16, C.c_uint, C.c_uint, C.c_uint, C.c_uint)
 
-# RETRO_DEVICE_ID_JOYPAD_*
-KEYS = {"B": 0, "Y": 1, "S": 3, "U": 4, "D": 5, "L": 6, "R": 7, "A": 8, "X": 9, "C": 11, "Z": 10}
+# tasti del Mega Drive -> RETRO_DEVICE_ID_JOYPAD_* secondo la mappatura di Genesis Plus GX
+# (verificato: Y retro = A, B retro = B, A retro = C)
+KEYS = {"A": 1, "B": 0, "C": 8, "S": 3, "U": 4, "D": 5, "L": 6, "R": 7, "X": 9, "Y": 10, "Z": 11}
 
 def png(path, w, h, rows):
     raw = b"".join(b"\x00" + r for r in rows)
@@ -38,8 +39,11 @@ def main():
     ap.add_argument("rom"); ap.add_argument("out"); ap.add_argument("frames")
     ap.add_argument("--input", default="")
     ap.add_argument("--ram", default="", help="salva la RAM 68000 (64KB) dopo l'ultimo frame")
+    ap.add_argument("--ram-frames", default="", help="frame dopo i quali salvare la RAM in OUT_ram_<frame>.bin")
     a = ap.parse_args()
     shots = sorted(int(x) for x in a.frames.split(","))
+    ramf = {int(x) for x in a.ram_frames.split(",") if x}
+    last = max(shots + list(ramf))
     script = []
     for part in filter(None, a.input.split(";")):
         rng, keys = part.split(":")
@@ -101,16 +105,18 @@ def main():
     if not lib.retro_load_game(C.byref(gi)):
         sys.exit("retro_load_game fallito")
     lib.retro_set_controller_port_device(0, 1)
-    for n in range(1, shots[-1] + 1):
+    lib.retro_get_memory_data.restype = C.c_void_p
+    lib.retro_get_memory_size.restype = C.c_size_t
+    for n in range(1, last + 1):
         st["n"] = n
         lib.retro_run()
         if n in shots and st["frame"]:
             w, h, rows = st["frame"]
             png(f"{a.out}_{n}.png", w, h, rows)
             print(f"{a.out}_{n}.png {w}x{h}")
+        if n in ramf:
+            open(f"{a.out}_ram_{n}.bin", "wb").write(C.string_at(lib.retro_get_memory_data(2), lib.retro_get_memory_size(2)))
     if a.ram:
-        lib.retro_get_memory_data.restype = C.c_void_p
-        lib.retro_get_memory_size.restype = C.c_size_t
         ptr, size = lib.retro_get_memory_data(2), lib.retro_get_memory_size(2)
         open(a.ram, "wb").write(C.string_at(ptr, size))
 

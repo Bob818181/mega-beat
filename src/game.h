@@ -5,8 +5,7 @@
 #include "defs.h"
 
 typedef enum {
-    GS_BOOT_TEST = 0,   /* schermata di verifica dell'hardware (fase 2) */
-    GS_TITLE,
+    GS_TITLE = 0,       /* (fase 5) */
     GS_PLAY,
 } GameState;
 

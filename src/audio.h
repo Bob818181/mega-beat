@@ -7,5 +7,7 @@
 void audio_init(void);
 void audio_update(void);        /* una volta per frame: fa evolvere gli effetti in corso */
 void audio_playTestBeep(void);
+void audio_playSwing(void);       /* colpo a vuoto */
+void audio_playJump(void);
 
 #endif

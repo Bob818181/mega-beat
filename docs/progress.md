@@ -25,4 +25,29 @@
   200-210); BlastEm: schermata disegnata.
 - Compilazione release e debug senza errori né avvisi.
 
-## Prossima: Fase 3 – fondale provvisorio, protagonista, movimento e animazioni
+## Fase 3 – Fondale provvisorio, protagonista, movimento ✅ (12/12/2026)
+- Design del protagonista generato dall'utente con Nano Banana (`res/player/source/hero_design.jpg`),
+  approvato. Scala scelta: **96 px** di altezza (frame 96x104).
+- Pipeline degli sprite:
+  - `tools/sprite_convert.py`: scontorno del magenta, individuazione delle figure, riduzione con media
+    pesata sull'alpha, palette fissa sui livelli del Mega Drive, contorno scuro di 1 px.
+  - `tools/build_sprites.py` + `res/player/hero.json`: foglio con una riga per animazione, scala comune,
+    piedi allineati, header C con costanti e durate (`res/player/hero_anims.h`).
+  - Palette del protagonista da 15 colori progettata a mano per materiale (quella automatica rendeva verde la giacca).
+- **Provvisorio**: tutte le 9 animazioni usano la posa di guardia del design finche' non arrivano i fogli.
+- Fondale provvisorio: scena disegnata 320x224 ripetuta 4 volte (1280 px), ridotta a 2 palette da 15 colori
+  per tile con `tools/bg_convert.py` (772 tile), mappa SGDK con scorrimento.
+- Codice: `level.c` (nuovo), `player.c` con macchina a stati IDLE/WALK/PUNCH1/PUNCH2/KICK/JUMP/HURT/KO,
+  8 direzioni (1,5 px/frame orizzontale, 0,875 verticale), salto con gravita' e ombra a terra, calcio volante,
+  combo di due pugni, invulnerabilita' con lampeggio, limiti del pavimento e dello schermo,
+  ordinamento per profondita' (`SPR_setDepth(-y)`), telecamera che segue senza tornare indietro,
+  effetti PSG per colpo a vuoto e salto.
+- Corretto `tools/mdshot.py`: i tasti A/B/C erano quelli di RetroArch, non del Mega Drive (verificato in RAM).
+- Bug corretto: larghezza del livello calcolata in tile invece che in blocchi da 128 px (telecamera ferma).
+- Test (`make test`), **eseguiti: 20 su 20 superati**: intestazione (4), avvio e avanzamento, poi una partita
+  scriptata letta dalla RAM: fermo, camminata a destra (90 px in 60 frame), giro a sinistra, diagonale,
+  limite del pavimento (y=132), salto (z=43 in aria, poi atterraggio), pugno, combo B-B, calcio,
+  telecamera (cameraX=480 con l'eroe a 140 px sullo schermo), schermata; BlastEm: schermata disegnata.
+
+## Prossima: Fase 4 – nemico, combattimento, collisioni, salute
+In attesa: fogli delle animazioni del protagonista e design del nemico (Nano Banana).

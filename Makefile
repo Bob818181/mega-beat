@@ -3,6 +3,7 @@
 #   make          compila la ROM release   -> rom/megabeat.bin
 #   make debug    compila la ROM debug     -> rom/megabeat_debug.bin
 #   make test     compila e lancia i test automatici sugli emulatori
+#   make assets   rigenera la grafica dalle sorgenti (sprite, effetti, fondale)
 #   make clean    cancella i file intermedi
 
 GDK ?= /home/user/sgdk
@@ -16,7 +17,7 @@ ROM       := rom/megabeat.bin
 ROM_DEBUG := rom/megabeat_debug.bin
 SGDK_MAKE := $(MAKE) --no-print-directory -f $(GDK)/makefile.gen
 
-.PHONY: all release debug test clean dirs
+.PHONY: all release debug test clean dirs assets
 
 all: release
 
@@ -35,6 +36,11 @@ debug: dirs
 
 test: release
 	@python3 tools/test_rom.py $(ROM)
+
+assets:
+	@python3 tools/build_sprites.py res/player/hero.json
+	@python3 tools/make_effects.py
+	@python3 tools/bg_convert.py res/backgrounds/source/provvisorio_rgb.png res/backgrounds/provvisorio.png --repeat 4
 
 clean:
 	@rm -rf build/* res/*.h $(ROM) $(ROM_DEBUG)
