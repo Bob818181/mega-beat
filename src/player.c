@@ -5,6 +5,7 @@
 #include "level.h"
 #include "audio.h"
 #include "resources.h"
+#include "combat.h"
 #include "player/hero_anims.h"
 
 /* velocita' in virgola fissa (16 = 1 pixel per frame) */
@@ -26,7 +27,17 @@ static void setState(u8 s, u8 anim)
 {
     player.state = s;
     player.stateTime = 0;
+    player.attack = ATK_NONE;
     anim_set(&player, anim, TRUE);
+}
+
+static void attack(u8 s, u8 anim, u8 atk)
+{
+    player.vx = player.vy = 0;
+    comboQueued = 0;
+    setState(s, anim);
+    combat_startAttack(&player, atk);
+    audio_playSwing();
 }
 
 void player_init(s16 x, s16 y)
@@ -37,6 +48,8 @@ void player_init(s16 x, s16 y)
     player.y = FP(y);
     player.facing = 1;
     player.maxHp = player.hp = 100;
+    player.attack = ATK_NONE;
+    player.active = 1;
     player.spr = SPR_addSprite(&spr_hero, 0, 0, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     player.shadow = SPR_addSprite(&spr_shadow, 0, 0, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
     SPR_setDepth(player.shadow, SPR_MAX_DEPTH);
@@ -51,8 +64,15 @@ void player_hurt(s16 damage, s8 fromDir)
     player.facing = -fromDir;
     player.vx = player.vy = 0;
     player.invul = INVUL_TIME;
-    if (player.hp <= 0) { player.hp = 0; setState(PS_KO, HERO_ANIM_KO); }
-    else setState(PS_HURT, HERO_ANIM_HURT);
+    if (player.hp <= 0) {
+        player.hp = 0;
+        player.vx = fromDir * 24;           /* sbalzato all'indietro */
+        player.vz = 56;
+        setState(PS_KO, HERO_ANIM_KO);
+    } else {
+        player.z = 0; player.vz = 0;
+        setState(PS_HURT, HERO_ANIM_HURT);
+    }
 }
 
 /* croce direzionale -> velocita' (8 direzioni) */
@@ -79,8 +99,8 @@ static void groundControl(void)
         audio_playJump();
         return;
     }
-    if (p & BUTTON_B) { player.vx = player.vy = 0; comboQueued = 0; setState(PS_PUNCH1, HERO_ANIM_PUNCH1); audio_playSwing(); return; }
-    if (p & BUTTON_A) { player.vx = player.vy = 0; setState(PS_KICK, HERO_ANIM_KICK); audio_playSwing(); return; }
+    if (p & BUTTON_B) { attack(PS_PUNCH1, HERO_ANIM_PUNCH1, ATK_PUNCH1); return; }
+    if (p & BUTTON_A) { attack(PS_KICK, HERO_ANIM_KICK, ATK_KICK); return; }
     if (readMove()) { if (player.state != PS_WALK) setState(PS_WALK, HERO_ANIM_WALK); }
     else if (player.state != PS_IDLE) setState(PS_IDLE, HERO_ANIM_IDLE);
 }
@@ -96,14 +116,19 @@ void player_update(void)
         case PS_WALK:
             groundControl();
             break;
+        /* combo: B (pugno) -> B (secondo pugno) -> B (calcio che atterra). Il tasto si puo' premere
+         * in anticipo dal frame COMBO_WINDOW; la combo prosegue solo se il colpo precedente e' andato a segno. */
         case PS_PUNCH1:
+        case PS_PUNCH2:
             if ((pad1.pressed & BUTTON_B) && player.stateTime >= COMBO_WINDOW) comboQueued = 1;
             if (animDone) {
-                if (comboQueued) { setState(PS_PUNCH2, HERO_ANIM_PUNCH2); audio_playSwing(); }
+                u8 hit = player.hitDone;
+                if (comboQueued && hit && player.state == PS_PUNCH1) attack(PS_PUNCH2, HERO_ANIM_PUNCH2, ATK_PUNCH2);
+                else if (comboQueued && hit) attack(PS_KICK, HERO_ANIM_KICK, ATK_KICK);
+                else if (comboQueued) attack(PS_PUNCH1, HERO_ANIM_PUNCH1, ATK_PUNCH1);
                 else setState(PS_IDLE, HERO_ANIM_IDLE);
             }
             break;
-        case PS_PUNCH2:
         case PS_KICK:
             if (animDone) setState(PS_IDLE, HERO_ANIM_IDLE);
             break;
@@ -111,6 +136,8 @@ void player_update(void)
             if (!airAttack && (pad1.pressed & (BUTTON_A | BUTTON_B))) {
                 airAttack = 1;
                 anim_set(&player, HERO_ANIM_JUMPKICK, TRUE);
+                combat_startAttack(&player, ATK_JUMPKICK);
+                player.stateTime = 0;
                 audio_playSwing();
             }
             player.z += player.vz;
@@ -124,6 +151,11 @@ void player_update(void)
             if (player.stateTime >= HURT_TIME) setState(PS_IDLE, HERO_ANIM_IDLE);
             break;
         case PS_KO:
+            if (player.z > 0 || player.vz > 0) {
+                player.z += player.vz;
+                player.vz -= GRAVITY;
+                if (player.z <= 0) { player.z = 0; player.vz = 0; player.vx = 0; }
+            }
             break;
     }
 
@@ -134,6 +166,14 @@ void player_update(void)
     if (player.y > FP(FLOOR_Y_MAX)) player.y = FP(FLOOR_Y_MAX);
     if (player.x < FP(cameraX + SCREEN_MARGIN)) player.x = FP(cameraX + SCREEN_MARGIN);
     if (player.x > FP(cameraX + SCREEN_W - SCREEN_MARGIN)) player.x = FP(cameraX + SCREEN_W - SCREEN_MARGIN);
+}
+
+void player_respawn(void)
+{
+    player.hp = player.maxHp;
+    player.z = 0; player.vx = player.vy = player.vz = 0;
+    player.invul = 120;
+    setState(PS_IDLE, HERO_ANIM_IDLE);
 }
 
 void player_draw(void)

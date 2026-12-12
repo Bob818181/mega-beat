@@ -28,3 +28,8 @@ s16 level_width(void)
 {
     return map_bg.w * 128;      /* MapDefinition.w e' in blocchi da 128 pixel */
 }
+
+u16 level_tileEnd(void)
+{
+    return TILE_USER_INDEX + ts_bg.numTile;
+}

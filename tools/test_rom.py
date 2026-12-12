@@ -50,11 +50,12 @@ def main():
     script = ("61-120:R;121-150:L;151-180:RD;181-268:U;270-271:C;"
               "330-331:B;338-339:B;380-381:A;400-700:R")
     ramf = [60, 120, 150, 180, 269, 280, 320, 334, 350, 384, 700]
+    syms = symbols()
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "mdshot.py"), rom_path, prefix, "280,700",
-                        "--input", script, "--ram-frames", ",".join(map(str, ramf))], capture_output=True, text=True)
+                        "--input", script, "--ram-frames", ",".join(map(str, ramf)),
+                        "--poke", "%X=1" % syms["debugNoEnemies"]], capture_output=True, text=True)
     check("Genesis Plus GX: esecuzione", r.returncode == 0, r.stderr.strip()[-200:])
     if r.returncode == 0:
-        syms = symbols()
         ram = {f: open("%s_ram_%d.bin" % (prefix, f), "rb").read() for f in ramf}
         def rd(f, sym, off, size, signed=False):
             v = ram_read(ram[f], syms[sym] + off, size)
@@ -78,7 +79,8 @@ def main():
         check("salto: in aria (stato JUMP, z>0)", p[280]["state"] == 5 and p[280]["z"] > 20, "(z=%.1f)" % p[280]["z"])
         check("salto: atterra (z=0, IDLE)", p[320]["z"] == 0 and p[320]["state"] == 0)
         check("pugno (B): stato PUNCH1", p[334]["state"] == 2)
-        check("combo (B,B): secondo pugno PUNCH2", p[350]["state"] == 3, "(stato=%d)" % p[350]["state"])
+        check("B,B a vuoto: la combo non prosegue senza colpire (di nuovo PUNCH1)", p[350]["state"] == 2,
+              "(stato=%d)" % p[350]["state"])
         check("calcio (A): stato KICK", p[384]["state"] == 4)
         cam = rd(700, "cameraX", 0, 2, True)
         sx = p[700]["x"] - cam
@@ -86,7 +88,24 @@ def main():
         im, ncol = png_info(prefix + "_700.png")
         check("immagine 320x224 disegnata", im.size == (320, 224) and ncol >= 16, "(%d colori)" % ncol)
 
-    # 3. BlastEm
+    # 3. combattimento: il giocatore automatico gioca la partita vera
+    import json
+    def bot(*args):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "bot.py"), rom_path] + list(args),
+                           capture_output=True, text=True)
+        try: return json.loads(r.stdout.strip().splitlines()[-1])
+        except Exception: return {"error": r.stderr[-300:]}
+    b = bot("--shots", os.path.join(OUT, "bot"))
+    check("partita: il bot vince (tutti i nemici sconfitti)", b.get("result") == 1, json.dumps(b))
+    check("combattimento: i colpi vanno a segno e danno punti", b.get("hits", 0) >= 10 and b.get("score", 0) > 0)
+    check("combo B-B-B: il terzo colpo e' il calcio che atterra", b.get("combo_kicks", 0) >= 1)
+    check("i nemici attaccano e fanno danno", b.get("player_hp", 100) < 100 or b.get("lives", 3) < 3)
+    g = bot("--passive", "--frames", "9000")
+    check("partita: senza difendersi arriva il game over", g.get("result") == 2 and g.get("lives") == 0, json.dumps(g))
+    gap = g.get("min_damage_gap")
+    check("invulnerabilita' dopo un colpo (>= 60 frame tra due danni)", gap is not None and gap >= 60, "(minimo %s frame)" % gap)
+
+    # 4. BlastEm
     if "--no-blastem" not in sys.argv:
         shot = os.path.join(OUT, "blastem.png")
         if os.path.exists(shot): os.remove(shot)

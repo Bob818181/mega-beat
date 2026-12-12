@@ -13,7 +13,7 @@ int main(bool hardReset)
 
     VDP_setScreenWidth320();
     VDP_setScreenHeight224();
-    SPR_initEx(420);            /* VRAM riservata agli sprite (in tile): protagonista + nemici + effetti */
+    SPR_initEx(640);            /* VRAM riservata agli sprite (tile): protagonista + 2 nemici + ombre + effetti */
     input_init();
     audio_init();
     game_init();

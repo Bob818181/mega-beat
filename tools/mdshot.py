@@ -39,6 +39,7 @@ def main():
     ap.add_argument("rom"); ap.add_argument("out"); ap.add_argument("frames")
     ap.add_argument("--input", default="")
     ap.add_argument("--ram", default="", help="salva la RAM 68000 (64KB) dopo l'ultimo frame")
+    ap.add_argument("--poke", default="", help="ADDR=VAL[,ADDR=VAL]: byte scritti nella RAM a ogni frame (ADDR esadecimale)")
     ap.add_argument("--ram-frames", default="", help="frame dopo i quali salvare la RAM in OUT_ram_<frame>.bin")
     a = ap.parse_args()
     shots = sorted(int(x) for x in a.frames.split(","))
@@ -107,8 +108,13 @@ def main():
     lib.retro_set_controller_port_device(0, 1)
     lib.retro_get_memory_data.restype = C.c_void_p
     lib.retro_get_memory_size.restype = C.c_size_t
+    pokes = [(int(k, 16) & 0xFFFF, int(v)) for k, v in (p.split("=") for p in a.poke.split(",") if p)]
     for n in range(1, last + 1):
         st["n"] = n
+        if pokes:
+            mem = lib.retro_get_memory_data(2)
+            for addr, val in pokes:
+                C.c_uint8.from_address(mem + (addr ^ 1)).value = val
         lib.retro_run()
         if n in shots and st["frame"]:
             w, h, rows = st["frame"]

@@ -11,5 +11,6 @@ void level_init(void);        /* carica tile, mappa e palette 0-1 */
 void level_update(void);      /* applica lo scorrimento della telecamera */
 void level_release(void);
 s16 level_width(void);
+u16 level_tileEnd(void);      /* primo indice VRAM libero dopo i tile del fondale */
 
 #endif

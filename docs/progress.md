@@ -49,5 +49,35 @@
   limite del pavimento (y=132), salto (z=43 in aria, poi atterraggio), pugno, combo B-B, calcio,
   telecamera (cameraX=480 con l'eroe a 140 px sullo schermo), schermata; BlastEm: schermata disegnata.
 
-## Prossima: Fase 4 – nemico, combattimento, collisioni, salute
-In attesa: fogli delle animazioni del protagonista e design del nemico (Nano Banana).
+## Fase 4 – Nemico, combattimento, collisioni, salute ✅ (12/12/2026)
+- **Nemico** (`enemy.c`), macchina a stati IDLE / APPROACH / ATTACK / HURT / KNOCKDOWN / DOWN / RISE / DEAD:
+  - si porta accanto al protagonista dal proprio lato (cambia lato se non c'e' spazio sullo schermo);
+    con due nemici si sfalsano in profondita' e attaccano da lati opposti;
+  - attacco telegrafato (12 frame di carica), pausa casuale tra un attacco e l'altro;
+  - colpito: stordimento e piccola spinta; atterrato da calcio, calcio volante, 4 colpi di fila o salute finita;
+  - a terra invulnerabile, si rialza e se il protagonista e' addosso attacca subito (attacco al risveglio);
+  - sconfitto: lampeggia e sparisce (+500 punti).
+  - **PROVVISORIO**: corpo del protagonista ricolorato con una palette diversa (PAL3) finche' non arriva il design.
+- **Combattimento** (`combat.c`): tabella degli attacchi con frame attivi, hitbox, danno e atterramento;
+  hurtbox del corpo separata (28x88); collisione in x, altezza z e profondita' y (tolleranza 10 px);
+  un colpo per attacco; fermo immagine di 4-6 frame all'impatto; scintilla animata nel punto di contatto;
+  punteggio (10 per punto di danno, 500 per nemico).
+- **Protagonista**: combo B -> B -> B (pugno, secondo pugno, calcio che atterra) che prosegue solo se il colpo
+  precedente va a segno; calcio volante; danno con 60 frame di invulnerabilita' (lampeggio); KO con sbalzo,
+  3 vite, ricomparsa con 2 secondi di invulnerabilita'.
+- **Partita** (`game.c`): 3 incontri (1, 1, 2 nemici) con telecamera bloccata finche' non sono sconfitti;
+  vittoria ("STRADA LIBERA!") o game over, poi START per ricominciare.
+- **HUD** (`hud.c`, piano window 3 righe): nome e vite, barra della salute, punteggio, nome e barra del nemico
+  colpito per ultimo. Messaggi di fine partita a schermo intero.
+- **Audio**: colpo (rumore bianco PSG, piu' grave per i colpi forti), colpo a vuoto, salto.
+- VRAM: fondale 772 tile + HUD 3, sprite 640 tile (protagonista, 2 nemici, ombre, 2 scintille); controllo
+  all'avvio che le aree non si sovrappongano.
+- Strumenti: `tools/bot.py` (giocatore automatico che legge la RAM), `mdshot.py --poke` (scrive in RAM a ogni
+  frame; usato per `debugNoEnemies` nei test di movimento).
+- Test (`make test`), **eseguiti: 26 su 26 superati**. Nuovi: il bot vince (24 colpi, 3660 punti, salute 84/100),
+  combo B-B-B fino al calcio (4 volte), i nemici fanno danno, senza difendersi arriva il game over
+  (frame 3868), invulnerabilita' (minimo 65 frame tra due danni). Modificato: B-B a vuoto non prosegue la combo.
+
+## Prossima: Fase 5 – grafica definitiva, effetti sonori e musica
+In attesa dagli strumenti esterni (Nano Banana): fogli delle animazioni del protagonista, design e animazioni
+del nemico, fondale della strada notturna.

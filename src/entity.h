@@ -37,6 +37,12 @@ typedef struct Entity {
     u8 frameTime;       /* frame trascorsi nel fotogramma */
     Sprite* spr;
     Sprite* shadow;
+    /* campi aggiunti in fondo: gli offset sopra sono usati da tools/test_rom.py */
+    u8 attack;          /* attacco in corso (ATK_*), ATK_NONE se nessuno */
+    u8 hitDone;         /* l'attacco in corso ha gia' colpito (un colpo per attacco) */
+    s16 timer;          /* timer generico (IA, stordimento, a terra) */
+    u8 active;          /* entita' in uso */
+    u8 combo;           /* colpi incassati di fila (per il nemico) */
 } Entity;
 
 #endif

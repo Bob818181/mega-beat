@@ -7,3 +7,6 @@ SPRITE   spr_shadow   "effects/shadow.png"   4 1    NONE 0
 TILESET  ts_bg        "backgrounds/provvisorio.png"  BEST ALL
 MAP      map_bg       "backgrounds/provvisorio.png"  ts_bg BEST 0
 PALETTE  pal_bg       "backgrounds/provvisorio.png"
+
+# Effetti: tools/make_effects.py (palette del protagonista, PAL2)
+SPRITE   spr_spark    "effects/spark.png"    4 4    NONE 0

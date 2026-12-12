@@ -9,5 +9,7 @@ void audio_update(void);        /* una volta per frame: fa evolvere gli effetti 
 void audio_playTestBeep(void);
 void audio_playSwing(void);       /* colpo a vuoto */
 void audio_playJump(void);
+void audio_playHit(bool heavy);   /* impatto: rumore bianco sul canale 3 del PSG */
+void audio_playKO(void);
 
 #endif

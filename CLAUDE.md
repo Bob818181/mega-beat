@@ -10,8 +10,11 @@ un nemico, una strada notturna. L'utente scrive in italiano: rispondere e commen
 - `python3 tools/mdshot.py ROM PREFIX F1,F2 --input "da-a:TASTI;..." [--ram file] [--ram-frames f1,f2]` esegue
   la ROM senza finestra e salva schermate e copie della RAM. Tasti con i nomi del Mega Drive: U D L R A B C S
   (A = calcio, B = pugno, C = salto). RAM: indirizzo & 0xFFFF, byte scambiati (addr ^ 1).
-- Offset di `Entity` letti dai test: state@1, x@4, y@8, z@12 (virgola fissa 28.4), facing@28. Se cambi la
-  struttura aggiorna `tools/test_rom.py`.
+- Offset di `Entity` letti dai test e dal bot: state@1, x@4, y@8, z@12 (virgola fissa 28.4), facing@28,
+  hp@30, active@50, sizeof 52. Se cambi la struttura aggiorna `tools/test_rom.py` e `tools/bot.py`.
+- `tools/bot.py ROM [--passive] [--shots P]` gioca la partita leggendo la RAM e stampa un JSON
+  (risultato, punti, colpi, combo, intervallo minimo tra due danni). `mdshot.py --poke ADDR=VAL` scrive in RAM
+  a ogni frame (es. `debugNoEnemies` per i test di movimento).
 - `make assets` rigenera la grafica: `tools/build_sprites.py res/player/hero.json` (foglio sprite + `hero_anims.h`
   con costanti e durate), `tools/make_effects.py` (ombra), `tools/bg_convert.py` (fondale a 2 palette).
 - `tools/blastem_shot.sh ROM OUT.png [secondi]` schermata da BlastEm.
