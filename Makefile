@@ -39,6 +39,7 @@ test: release
 
 assets:
 	@python3 tools/build_sprites.py res/player/hero.json
+	@python3 tools/build_sprites.py res/enemies/enemy.json
 	@python3 tools/make_effects.py
 	@python3 tools/bg_convert.py res/backgrounds/source/provvisorio_rgb.png res/backgrounds/provvisorio.png --repeat 4
 

@@ -19,11 +19,12 @@ from sprite_convert import key_magenta, figures, downscale   # noqa: E402
 WGT = np.array([2.0, 4.0, 3.0])
 
 
-def anchor_x(mask):
-    """centro orizzontale dei piedi: baricentro del 15% inferiore della figura"""
+def anchor_x(mask, mode="torso"):
+    """punto d'appoggio orizzontale. "torso": baricentro della fascia del busto (25-55% dell'altezza),
+    stabile nella camminata (i piedi si allargano e stringono a ogni passo); "feet": baricentro del 15% inferiore"""
     h = mask.shape[0]
-    low = mask[int(h * 0.85):]
-    xs = np.nonzero(low)[1]
+    band = mask[int(h * 0.85):] if mode == "feet" else mask[int(h * 0.25):int(h * 0.55)]
+    xs = np.nonzero(band)[1]
     return int(round(xs.mean())) if len(xs) else mask.shape[1] // 2
 
 
@@ -50,7 +51,8 @@ def main():
             cache[src] = (img, al, figures(al))
         img, al, figs = cache[src]
         ref = figs[an.get("ref", 0)]
-        scale = cfg["height"] / (ref[3] - ref[1])
+        # "height" per animazione: altezza della figura di riferimento di quel foglio (default: globale)
+        scale = an.get("height", cfg["height"]) / (ref[3] - ref[1])
         for c, fi in enumerate(an["figures"]):
             x0, y0, x1, y1 = figs[fi]
             col, alpha = downscale(img[y0:y1, x0:x1], al[y0:y1, x0:x1], scale)
@@ -61,8 +63,8 @@ def main():
             idx[edge] = 1
             idx[~m] = 0
             h, w = idx.shape
-            ax = anchor_x(m)
-            ox = fw // 2 - ax
+            ax = anchor_x(m, an.get("anchor", "torso"))
+            ox = fw // 2 - ax + an.get("dx", 0)
             oy = fh - 1 - h + an.get("dy", 0)
             # ritaglio dentro il riquadro del frame
             sx0, sy0 = max(0, -ox), max(0, -oy)

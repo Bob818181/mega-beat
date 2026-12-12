@@ -78,6 +78,23 @@
   combo B-B-B fino al calcio (4 volte), i nemici fanno danno, senza difendersi arriva il game over
   (frame 3868), invulnerabilita' (minimo 65 frame tra due danni). Modificato: B-B a vuoto non prosegue la combo.
 
-## Prossima: Fase 5 – grafica definitiva, effetti sonori e musica
-In attesa dagli strumenti esterni (Nano Banana): fogli delle animazioni del protagonista, design e animazioni
-del nemico, fondale della strada notturna.
+## Fase 5 (in corso) – grafica definitiva
+### Primi fogli da Nano Banana
+- Protagonista: **camminata definitiva**, 6 frame (`source/hero_walk.jpg`), 7 frame di gioco ciascuno, in ciclo.
+- Nemico (scaricatore di porto): design in `res/enemies/source/enemy_design.jpg`, foglio proprio
+  `res/enemies/enemy.json` → `enemy.png` + `enemy_anims.h`, alto 100 px, frame 96x104.
+  Palette di 15 colori fatta a mano dai colori misurati sul design (gilet arancione, strisce argento,
+  canotta, pelle, barba e berretto scuri). Il codice carica la palette dalla risorsa in PAL3.
+  La vecchia ricolorazione del protagonista è stata rimossa. PROVVISORIO: tutte le animazioni del nemico
+  usano la posa di guardia finché non arrivano i fogli.
+- `build_sprites.py`:
+  - punto d'appoggio orizzontale sul baricentro del busto (25-55% dell'altezza), così la camminata non
+    "balla" quando i piedi si allargano;
+  - `height` per animazione (scala del singolo foglio);
+  - `anchor` ("torso" o "feet") e `dx` facoltativi.
+- Test: `make test` **26/26** (eseguiti), bot invariato (vince al frame 1844, 3660 punti).
+- Da sistemare: i guanti del protagonista escono marroni invece che neri.
+
+## Prossima: resto della Fase 5 – grafica definitiva, effetti sonori e musica
+In attesa da Nano Banana: le altre animazioni del protagonista (guardia, pugni, calcio, salto, colpito, KO),
+le animazioni del nemico, il fondale della strada notturna.

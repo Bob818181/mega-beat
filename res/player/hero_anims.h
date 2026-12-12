@@ -18,7 +18,7 @@
 #define HERO_NUM_ANIMS 9
 
 static const u8 hero_dur_idle[] = { 60 };
-static const u8 hero_dur_walk[] = { 60 };
+static const u8 hero_dur_walk[] = { 7, 7, 7, 7, 7, 7 };
 static const u8 hero_dur_punch1[] = { 14 };
 static const u8 hero_dur_punch2[] = { 16 };
 static const u8 hero_dur_kick[] = { 20 };
@@ -29,7 +29,7 @@ static const u8 hero_dur_ko[] = { 60 };
 
 static const AnimDef hero_anims[HERO_NUM_ANIMS] = {
     { 1, ANIM_LOOP, hero_dur_idle },
-    { 1, ANIM_LOOP, hero_dur_walk },
+    { 6, ANIM_LOOP, hero_dur_walk },
     { 1, 0, hero_dur_punch1 },
     { 1, 0, hero_dur_punch2 },
     { 1, 0, hero_dur_kick },

@@ -5,7 +5,7 @@
 #include "camera.h"
 #include "level.h"
 #include "resources.h"
-#include "player/hero_anims.h"   /* PROVVISORIO: il nemico usa il corpo del protagonista ricolorato */
+#include "enemies/enemy_anims.h"
 
 #define ENEMY_HP        40
 #define WALK_VX         14
@@ -20,17 +20,6 @@
 __attribute__((used)) Entity enemies[MAX_ENEMIES];
 static Entity* lastHit;
 
-/* palette provvisoria: stessi indici del protagonista, materiali ricolorati
- * (pelle chiara, gilet arancione, pantaloni blu scuro, berretto nero) */
-static const u16 enemyPal[16] = {
-    0x000,
-    RGB3_3_3_TO_VDPCOLOR(1, 0, 0), RGB3_3_3_TO_VDPCOLOR(1, 1, 1), RGB3_3_3_TO_VDPCOLOR(4, 2, 2),
-    RGB3_3_3_TO_VDPCOLOR(5, 3, 2), RGB3_3_3_TO_VDPCOLOR(6, 4, 3), RGB3_3_3_TO_VDPCOLOR(7, 5, 4),
-    RGB3_3_3_TO_VDPCOLOR(4, 1, 0), RGB3_3_3_TO_VDPCOLOR(6, 2, 0), RGB3_3_3_TO_VDPCOLOR(7, 4, 0),
-    RGB3_3_3_TO_VDPCOLOR(7, 7, 1), RGB3_3_3_TO_VDPCOLOR(0, 0, 1), RGB3_3_3_TO_VDPCOLOR(1, 1, 2),
-    RGB3_3_3_TO_VDPCOLOR(1, 2, 3), RGB3_3_3_TO_VDPCOLOR(2, 3, 4), RGB3_3_3_TO_VDPCOLOR(6, 6, 6),
-};
-
 static void setState(Entity* e, u8 s, u8 anim)
 {
     e->state = s;
@@ -43,12 +32,12 @@ void enemy_initAll(void)
 {
     memset(enemies, 0, sizeof(enemies));
     lastHit = NULL;
-    PAL_setColors(48, enemyPal, 16, DMA);
+    PAL_setColors(48, spr_enemy.palette->data, 16, DMA);
     for (u16 i = 0; i < MAX_ENEMIES; i++) {
         Entity* e = &enemies[i];
         e->kind = ENT_ENEMY;
         e->attack = ATK_NONE;
-        e->spr = SPR_addSprite(&spr_hero, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
+        e->spr = SPR_addSprite(&spr_enemy, -128, -128, TILE_ATTR(PAL3, FALSE, FALSE, FALSE));
         e->shadow = SPR_addSprite(&spr_shadow, -128, -128, TILE_ATTR(PAL2, FALSE, FALSE, FALSE));
         SPR_setDepth(e->shadow, SPR_MAX_DEPTH);
         SPR_setVisibility(e->spr, HIDDEN);
@@ -68,7 +57,7 @@ bool enemy_spawn(s16 x, s16 y)
         e->facing = (x > FP_INT(player.x)) ? -1 : 1;
         e->invul = 0; e->combo = 0;
         e->timer = 20 + (random() & 31);
-        setState(e, ES_IDLE, HERO_ANIM_IDLE);
+        setState(e, ES_IDLE, ENEMY_ANIM_IDLE);
         SPR_setVisibility(e->spr, VISIBLE);
         SPR_setVisibility(e->shadow, VISIBLE);
         return TRUE;
@@ -100,11 +89,11 @@ void enemy_hit(Entity* e, u8 attack, s8 dir)
         e->vy = 0;
         e->combo = 0;
         e->invul = 255;                  /* non colpibile finche' non si rialza */
-        setState(e, ES_KNOCKDOWN, HERO_ANIM_KO);
+        setState(e, ES_KNOCKDOWN, ENEMY_ANIM_KO);
     } else {
         e->vx = dir * 10;                /* piccola spinta all'indietro */
         e->vy = 0;
-        setState(e, ES_HURT, HERO_ANIM_HURT);
+        setState(e, ES_HURT, ENEMY_ANIM_HURT);
     }
 }
 
@@ -126,8 +115,8 @@ static void approach(Entity* e)
     e->facing = (px > ex) ? 1 : -1;
     if (!e->vx && !e->vy) {
         e->timer = 8 + (random() & 15);
-        setState(e, ES_IDLE, HERO_ANIM_IDLE);
-    } else if (e->anim != HERO_ANIM_WALK) anim_set(e, HERO_ANIM_WALK, TRUE);
+        setState(e, ES_IDLE, ENEMY_ANIM_IDLE);
+    } else if (e->anim != ENEMY_ANIM_WALK) anim_set(e, ENEMY_ANIM_WALK, TRUE);
 }
 
 static bool inAttackRange(Entity* e)
@@ -140,7 +129,7 @@ static bool inAttackRange(Entity* e)
 
 static void updateOne(Entity* e)
 {
-    bool animDone = anim_update(e, hero_anims);
+    bool animDone = anim_update(e, enemy_anims);
     e->stateTime++;
     if (e->invul && e->invul != 255) e->invul--;
 
@@ -150,9 +139,9 @@ static void updateOne(Entity* e)
             if (--e->timer <= 0) {
                 if (inAttackRange(e)) {
                     e->facing = (FP_INT(player.x) > FP_INT(e->x)) ? 1 : -1;
-                    setState(e, ES_ATTACK, HERO_ANIM_PUNCH1);
+                    setState(e, ES_ATTACK, ENEMY_ANIM_PUNCH);
                     combat_startAttack(e, ATK_ENEMY_PUNCH);
-                } else setState(e, ES_APPROACH, HERO_ANIM_WALK);
+                } else setState(e, ES_APPROACH, ENEMY_ANIM_WALK);
             }
             break;
         case ES_APPROACH:
@@ -160,14 +149,14 @@ static void updateOne(Entity* e)
             break;
         case ES_ATTACK:
             e->vx = e->vy = 0;
-            if (e->stateTime >= 30) { e->timer = 30 + (random() & 31); setState(e, ES_IDLE, HERO_ANIM_IDLE); }
+            if (e->stateTime >= 30) { e->timer = 30 + (random() & 31); setState(e, ES_IDLE, ENEMY_ANIM_IDLE); }
             break;
         case ES_HURT:
             e->vx -= (e->vx > 0) ? 1 : (e->vx < 0) ? -1 : 0;
             if (e->stateTime >= HURT_TIME) {
                 e->combo = 0;
                 e->timer = 10;
-                setState(e, ES_IDLE, HERO_ANIM_IDLE);
+                setState(e, ES_IDLE, ENEMY_ANIM_IDLE);
             }
             break;
         case ES_KNOCKDOWN:
@@ -175,12 +164,12 @@ static void updateOne(Entity* e)
             e->vz -= GRAVITY;
             if (e->z <= 0) {
                 e->z = 0; e->vz = 0; e->vx = 0;
-                if (e->hp <= 0) { setState(e, ES_DEAD, HERO_ANIM_KO); combat_addScore(500); }
-                else setState(e, ES_DOWN, HERO_ANIM_KO);
+                if (e->hp <= 0) { setState(e, ES_DEAD, ENEMY_ANIM_KO); combat_addScore(500); }
+                else setState(e, ES_DOWN, ENEMY_ANIM_KO);
             }
             break;
         case ES_DOWN:
-            if (e->stateTime >= DOWN_TIME) setState(e, ES_RISE, HERO_ANIM_IDLE);
+            if (e->stateTime >= DOWN_TIME) setState(e, ES_RISE, ENEMY_ANIM_IDLE);
             break;
         case ES_RISE:
             if (e->stateTime >= RISE_TIME) {
@@ -188,12 +177,12 @@ static void updateOne(Entity* e)
                     /* attacco al risveglio: resta invulnerabile fino al colpo, chi gli sta addosso rischia */
                     e->facing = (FP_INT(player.x) > FP_INT(e->x)) ? 1 : -1;
                     e->invul = attacks[ATK_ENEMY_PUNCH].start + 1;
-                    setState(e, ES_ATTACK, HERO_ANIM_PUNCH1);
+                    setState(e, ES_ATTACK, ENEMY_ANIM_PUNCH);
                     combat_startAttack(e, ATK_ENEMY_PUNCH);
                 } else {
                     e->invul = 20;       /* breve invulnerabilita' dopo essersi rialzato */
                     e->timer = 10;
-                    setState(e, ES_IDLE, HERO_ANIM_IDLE);
+                    setState(e, ES_IDLE, ENEMY_ANIM_IDLE);
                 }
             }
             break;
@@ -233,7 +222,7 @@ void enemy_drawAll(void)
         if (!e->active) continue;
         s16 sx = FP_INT(e->x) - cameraX, sy = FP_INT(e->y);
         /* a terra e sconfitto: piu' basso (provvisorio finche' non c'e' il fotogramma sdraiato) */
-        SPR_setPosition(e->spr, sx - HERO_FRAME_W / 2, sy - FP_INT(e->z) - (HERO_FRAME_H - 1));
+        SPR_setPosition(e->spr, sx - ENEMY_FRAME_W / 2, sy - FP_INT(e->z) - (ENEMY_FRAME_H - 1));
         SPR_setHFlip(e->spr, e->facing < 0);
         SPR_setDepth(e->spr, -sy);
         anim_apply(e);
